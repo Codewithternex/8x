@@ -78,8 +78,6 @@ Provide the corresponding values in your local environment; do not put credentia
 | `/signup` | Supabase account registration. |
 | `/reset-password` | Supabase password reset. |
 
-The generator pages are also available at `/create/image` and `/create/video`.
-
 ## Project structure
 
 ```text
