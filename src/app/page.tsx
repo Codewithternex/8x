@@ -337,25 +337,68 @@ export default function HomePage() {
         </Reveal>
       </section>
 
-      <footer className="border-t border-[#292E49] bg-[#070711]/80 px-5 py-8 sm:px-8 lg:px-10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 text-sm text-[#A7A9BD] sm:flex-row sm:items-center sm:justify-between">
-          <Link
-            className="w-fit text-xs font-bold tracking-[0.22em] text-[#F8F7FF]"
-            href="/"
-          >
-            NEON <span className="text-[#FFD91A]">CINEMA</span>
-          </Link>
-          <p>Imagine boldly. Create beyond reality.</p>
-          <div className="flex items-center gap-5">
-            <Link className="transition-colors hover:text-[#FFE84A]" href="/explore">
-              Explore
-            </Link>
-            <Link className="transition-colors hover:text-[#FFE84A]" href="/login">
-              Login
-            </Link>
-            <Link className="transition-colors hover:text-[#FFE84A]" href="/signup">
-              Sign up
-            </Link>
+      <footer className="border-t border-[#292E49] bg-[#070711] px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid gap-10 py-12 md:grid-cols-[1fr_auto_auto] md:gap-14 md:py-14">
+            <div className="max-w-sm">
+              <Link
+                className="inline-flex text-sm font-bold tracking-[0.24em] text-[#F8F7FF]"
+                href="/"
+              >
+                NEON <span className="ml-1 text-[#FFD91A]">CINEMA</span>
+              </Link>
+              <p className="mt-4 max-w-xs text-sm leading-6 text-[#A7A9BD]">
+                A cinematic creative space for exploring ideas and imagining
+                beyond the ordinary.
+              </p>
+            </div>
+
+            <nav aria-label="Explore navigation">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-[#6F728A]">
+                Explore
+              </p>
+              <div className="mt-4 grid gap-3 text-sm">
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/explore">
+                  Gallery
+                </Link>
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/generate/image">
+                  Image Studio
+                </Link>
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/generate/video">
+                  Video Studio
+                </Link>
+              </div>
+            </nav>
+
+            <nav aria-label="Account navigation">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-[#6F728A]">
+                Studio
+              </p>
+              <div className="mt-4 grid gap-3 text-sm">
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/creations">
+                  My Creations
+                </Link>
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/settings">
+                  Settings
+                </Link>
+                <Link className="text-[#C9CAD7] transition-colors hover:text-[#FFE84A]" href="/login">
+                  Log in
+                </Link>
+              </div>
+            </nav>
+          </div>
+
+          <div className="flex flex-col gap-4 border-t border-[#292E49]/70 py-6 text-xs text-[#83869D] sm:flex-row sm:items-center sm:justify-between">
+            <p>© 2026 Neon Cinema. All rights reserved.</p>
+            <div className="flex items-center gap-5">
+              <span className="inline-flex items-center gap-2">
+                <span className="size-1.5 rounded-full bg-[#FFD91A] shadow-[0_0_10px_rgba(255,217,26,0.5)]" />
+                Studio preview
+              </span>
+              <Link className="transition-colors hover:text-[#FFE84A]" href="#hero-title">
+                Back to top
+              </Link>
+            </div>
           </div>
         </div>
       </footer>
