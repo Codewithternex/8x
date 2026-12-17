@@ -10,41 +10,6 @@ type VideoCandidate = {
   priority: boolean;
 };
 
-const candidates = new Map<HTMLVideoElement, VideoCandidate>();
-let activeCandidate: VideoCandidate | null = null;
-
-function releaseActiveCandidate() {
-  if (!activeCandidate) return;
-
-  activeCandidate.video.autoplay = false;
-  activeCandidate.video.pause();
-  activeCandidate.video.removeAttribute("src");
-  activeCandidate.video.load();
-  activeCandidate = null;
-}
-
-function syncActiveCandidate() {
-  const visibleCandidates = [...candidates.values()].filter(
-    (candidate) => candidate.visible,
-  );
-  const priorityCandidate = visibleCandidates.find(
-    (candidate) => candidate.priority,
-  );
-  const nextCandidate =
-    priorityCandidate ??
-    (activeCandidate?.visible ? activeCandidate : visibleCandidates[0]);
-
-  if (nextCandidate === activeCandidate) return;
-
-  releaseActiveCandidate();
-  if (!nextCandidate) return;
-
-  activeCandidate = nextCandidate;
-  nextCandidate.video.autoplay = nextCandidate.autoPlay;
-  nextCandidate.video.preload = "metadata";
-  nextCandidate.video.src = nextCandidate.src;
-}
-
 type LazyVideoProps = Omit<
   ComponentPropsWithoutRef<"video">,
   "autoPlay" | "preload" | "src"
@@ -53,6 +18,37 @@ type LazyVideoProps = Omit<
   priority?: boolean;
   src: string;
 };
+
+function syncVideoState(candidate: VideoCandidate) {
+  const { video, src, visible, autoPlay, priority } = candidate;
+  const shouldLoad = visible || priority;
+  const loadedSrc = video.dataset.loadedSrc ?? "";
+
+  if (shouldLoad) {
+    video.autoplay = autoPlay;
+    video.preload = priority ? "auto" : "metadata";
+
+    if (loadedSrc !== src) {
+      video.src = src;
+      video.dataset.loadedSrc = src;
+      video.load();
+    }
+
+    if (autoPlay && visible) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+    return;
+  }
+
+  if (loadedSrc) {
+    video.pause();
+  }
+
+  video.autoplay = false;
+  video.preload = "none";
+}
 
 export function LazyVideo({
   autoPlay = false,
@@ -74,11 +70,12 @@ export function LazyVideo({
 
   function updateCandidatePriority() {
     const candidate = candidateRef.current;
-    if (!candidate || !interactive) return;
+    if (!candidate || !interactive) {
+      return;
+    }
 
-    candidate.priority =
-      priority || pointerInsideRef.current || focusedRef.current;
-    syncActiveCandidate();
+    candidate.priority = priority || pointerInsideRef.current || focusedRef.current;
+    syncVideoState(candidate);
   }
 
   useEffect(() => {
@@ -93,7 +90,6 @@ export function LazyVideo({
       priority,
     };
     candidateRef.current = candidate;
-    candidates.set(video, candidate);
 
     const observer =
       typeof IntersectionObserver === "undefined"
@@ -102,23 +98,29 @@ export function LazyVideo({
             ([entry]) => {
               candidate.visible =
                 entry.isIntersecting && entry.intersectionRatio >= 0.15;
-              syncActiveCandidate();
+              syncVideoState(candidate);
             },
             { threshold: [0, 0.15] },
           );
+
     if (observer) {
       observer.observe(video);
     } else {
       candidate.visible = true;
-      syncActiveCandidate();
+      syncVideoState(candidate);
     }
 
     return () => {
       observer?.disconnect();
-      candidates.delete(video);
-      if (candidateRef.current === candidate) candidateRef.current = null;
-      if (activeCandidate === candidate) releaseActiveCandidate();
-      syncActiveCandidate();
+      if (candidateRef.current === candidate) {
+        candidateRef.current = null;
+      }
+      video.pause();
+      video.removeAttribute("src");
+      delete video.dataset.loadedSrc;
+      video.autoplay = false;
+      video.preload = "none";
+      video.load();
     };
   }, [autoPlay, priority, src]);
 

@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -112,14 +110,21 @@
     @apply font-sans;
     background: var(--background);
     scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    scrollbar-gutter: stable;
   }
 
   body {
     @apply bg-background text-foreground;
     min-height: 100vh;
+    -webkit-overflow-scrolling: touch;
     background:
       radial-gradient(ellipse at 82% 8%, rgb(124 58 237 / 9%), transparent 30rem),
       linear-gradient(135deg, #070711 0%, #0b0d19 55%, #101426 100%);
+  }
+
+  [id] {
+    scroll-margin-top: 5.5rem;
   }
 
   ::selection {
