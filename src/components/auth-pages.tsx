@@ -36,6 +36,12 @@ import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import {
+  loginSchema,
+  resetEmailSchema,
+  resetPasswordSchema,
+  signupSchema,
+} from "@/lib/schemas";
 
 type AuthMode = "login" | "signup" | "reset";
 type Choice = { label: string; icon: LucideIcon; detail?: string };
@@ -347,6 +353,27 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFeedback(null);
+    const validation =
+      isSignup
+        ? signupSchema.safeParse({
+            name,
+            email,
+            password,
+            confirmPassword,
+            termsAccepted,
+          })
+        : isReset
+          ? isRecovery
+            ? resetPasswordSchema.safeParse({ password, confirmPassword })
+            : resetEmailSchema.safeParse({ email })
+          : loginSchema.safeParse({ email, password, remember });
+    if (!validation.success) {
+      setFeedback({
+        type: "error",
+        text: validation.error.issues[0]?.message ?? "Please check the form and try again.",
+      });
+      return;
+    }
     const needsNewPassword = isSignup || (isReset && isRecovery);
     if (needsNewPassword) {
       if (password !== confirmPassword) {

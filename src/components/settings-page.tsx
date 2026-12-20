@@ -14,7 +14,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   defaultLocalSettings,
   imageRatios,
@@ -27,6 +29,7 @@ import {
 } from "@/lib/local-settings";
 import { useLocalCreations } from "@/lib/local-creations";
 import { useStudioReducedMotion } from "@/lib/use-studio-reduced-motion";
+import { profileSchema, type ProfileInput } from "@/lib/schemas";
 
 function Switch({
   checked,
@@ -67,11 +70,27 @@ export function SettingsPage() {
   const confirmationRef = useRef<HTMLDialogElement>(null);
   const reduceMotion = useStudioReducedMotion();
   const { items, loading: creationsLoading, error: creationsError, clearAll } = useLocalCreations();
+  const profileForm = useForm<ProfileInput>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      displayName: settings.displayName,
+      bio: settings.bio,
+    },
+  });
+  const watchedBio = useWatch({
+    control: profileForm.control,
+    name: "bio",
+  });
 
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        setSettings(readLocalSettings());
+        const savedSettings = readLocalSettings();
+        setSettings(savedSettings);
+        profileForm.reset({
+          displayName: savedSettings.displayName,
+          bio: savedSettings.bio,
+        });
         setStorageInvalid(false);
         setError("");
       } catch (reason) {
@@ -94,7 +113,7 @@ export function SettingsPage() {
     }
     window.addEventListener("storage", syncSettings);
     return () => window.removeEventListener("storage", syncSettings);
-  }, []);
+  }, [profileForm]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -140,17 +159,12 @@ export function SettingsPage() {
     }
   }
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function saveProfile(values: ProfileInput) {
     const next = {
       ...settings,
-      displayName: settings.displayName.trim(),
-      bio: settings.bio.trim(),
+      displayName: values.displayName,
+      bio: values.bio,
     };
-    if (next.displayName.length > 60 || next.bio.length > 240) {
-      setError("Display name must be 60 characters or fewer and bio must be 240 characters or fewer.");
-      return;
-    }
     persist(next);
     setNotice(storageInvalid ? "" : "Profile preferences saved locally. They are not synced to an account.");
   }
@@ -196,29 +210,40 @@ export function SettingsPage() {
               <span className="settings-panel-icon icon-violet"><UserRound aria-hidden="true" /></span>
               <div><h2>Profile preferences</h2><p>Optional details saved locally on this device.</p></div>
             </div>
-            <form className="settings-profile-form" onSubmit={saveProfile}>
+            <form className="settings-profile-form" onSubmit={profileForm.handleSubmit(saveProfile)}>
               <label className="settings-field" htmlFor="settings-display-name">
                 <span>Display name <small>Optional</small></span>
                 <input
                   autoComplete="nickname"
                   id="settings-display-name"
                   maxLength={60}
-                  onChange={(event) => setSettings({ ...settings, displayName: event.target.value })}
                   placeholder="How should we address you?"
-                  value={settings.displayName}
+                  {...profileForm.register("displayName")}
                 />
+                {profileForm.formState.errors.displayName && (
+                  <small className="settings-storage-error" role="alert">
+                    {profileForm.formState.errors.displayName.message}
+                  </small>
+                )}
               </label>
               <label className="settings-field" htmlFor="settings-bio">
                 <span>Creative bio <small>Optional</small></span>
                 <textarea
                   id="settings-bio"
                   maxLength={240}
-                  onChange={(event) => setSettings({ ...settings, bio: event.target.value })}
                   placeholder="A few words about what you love to create..."
                   rows={3}
-                  value={settings.bio}
+                  {...profileForm.register("bio")}
                 />
-                <small className="settings-character-count">{settings.bio.length}/240</small>
+                {profileForm.formState.errors.bio ? (
+                  <small className="settings-storage-error" role="alert">
+                    {profileForm.formState.errors.bio.message}
+                  </small>
+                ) : (
+                  <small className="settings-character-count">
+                    {watchedBio.length}/240
+                  </small>
+                )}
               </label>
               <div className="settings-profile-submit">
                 <p><CircleHelp aria-hidden="true" /> Not connected to a real account or profile.</p>
