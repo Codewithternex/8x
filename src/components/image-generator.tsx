@@ -19,6 +19,7 @@ import {
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocalCreations } from "@/lib/local-creations";
+import { generationProvider, type GenerationOutput } from "@/lib/generation";
 import { readLocalSettings } from "@/lib/local-settings";
 import { useStudioReducedMotion } from "@/lib/use-studio-reduced-motion";
 
@@ -125,6 +126,8 @@ export function ImageGenerator() {
   const [seed, setSeed] = useState("");
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<Preview>(null);
+  const [generatedImages, setGeneratedImages] = useState<GenerationOutput[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reduceMotion = useStudioReducedMotion();
   const { items: savedCreations, save } = useLocalCreations();
@@ -149,11 +152,32 @@ export function ImageGenerator() {
     if (!preview && dialog.open) dialog.close();
   }, [preview]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "Live AI image generation isn’t connected yet. Your prompt and settings are ready, but no image has been generated.",
-    );
+    setNotice("");
+    setIsGenerating(true);
+    setGeneratedImages([]);
+    try {
+      const outputs = await generationProvider.generateImage({
+        prompt,
+        negativePrompt,
+        style,
+        ratio,
+        count,
+        quality,
+        seed,
+      });
+      setGeneratedImages(outputs);
+      setNotice(
+        outputs.some((output) => output.isMock)
+          ? "Mock preview ready. These are curated sample images, not AI-generated results."
+          : "Image generation completed.",
+      );
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Could not prepare an image preview.");
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   async function copyPrompt(value: string) {
@@ -187,7 +211,7 @@ export function ImageGenerator() {
           </div>
           <div aria-label="Image generation provider status" className="generator-provider-status">
             <span />
-            AI provider not connected
+            {generationProvider.mode === "mock" ? "Mock provider · sample assets" : "Live generation provider"}
           </div>
         </header>
 
@@ -308,35 +332,69 @@ export function ImageGenerator() {
             </details>
 
             <div className="generator-submit-wrap">
-              <button className="generator-submit" disabled={!prompt.trim()} type="submit">
-                <Sparkles aria-hidden="true" /> Generate Image <span>DEMO</span>
+              <button className="generator-submit" disabled={!prompt.trim() || isGenerating} type="submit">
+                <Sparkles aria-hidden="true" /> {isGenerating ? "Preparing preview..." : "Generate Image"} {generationProvider.mode === "mock" && <span>DEMO</span>}
               </button>
-              <p><Clapperboard aria-hidden="true" /> Generation is a demo. No AI output will be created.</p>
+              <p><Clapperboard aria-hidden="true" /> {generationProvider.mode === "mock" ? "Mock responses use existing sample artwork; no AI image is created." : "Create images from your prompt and selected settings."}</p>
             </div>
           </motion.form>
 
           <section aria-labelledby="generator-preview-heading" className="generator-preview-panel">
             <div className="generator-preview-heading">
               <div><p className="generator-eyebrow">CANVAS</p><h2 id="generator-preview-heading">Your creation</h2></div>
-              <span className="generator-preview-badge"><span /> READY WHEN YOU ARE</span>
+              <span className="generator-preview-badge"><span /> {generatedImages.length ? "MOCK PREVIEW" : isGenerating ? "PREPARING" : "READY WHEN YOU ARE"}</span>
             </div>
-            <div
-              className={`generator-empty-state ratio-${ratio.replace(":", "-")}`}
-              style={{ aspectRatio: ratio.replace(":", " / ") }}
-            >
-              <div className="generator-empty-art" aria-hidden="true">
-                <span className="generator-empty-orbit orbit-outer" />
-                <span className="generator-empty-orbit orbit-inner" />
-                <span className="generator-empty-core"><ImageIcon /></span>
-                <span className="generator-empty-spark spark-one">✦</span>
-                <span className="generator-empty-spark spark-two">✧</span>
-                <span className="generator-empty-spark spark-three">✦</span>
+            {generatedImages.length ? (
+              <div
+                aria-label="Mock generated image previews"
+                className={`generator-empty-state generator-mock-output ratio-${ratio.replace(":", "-")}`}
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <div className={`generator-mock-output-grid ${generatedImages.length === 1 ? "is-single" : ""}`}>
+                  {generatedImages.map((output) => (
+                    <figure className="generator-mock-output-item" key={output.id}>
+                      <Image alt={`${output.title} mock preview`} fill sizes="(max-width: 760px) 90vw, 42vw" src={output.url} />
+                      <figcaption>{output.title}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+                <span className="generator-mock-output-label">
+                  {generatedImages.some((output) => output.isMock) ? "MOCK API RESPONSE · SAMPLE ASSETS" : "IMAGE GENERATION RESULT"}
+                </span>
               </div>
-              <p className="generator-empty-label">YOUR CANVAS IS CLEAR</p>
-              <h3>Every world starts with an idea.</h3>
-              <p className="generator-empty-copy">Add a prompt to prepare your image brief. Live AI generation is not connected, so this demo won’t create an image.</p>
-              <div className="generator-empty-tags"><span>{style}</span><span>{ratio}</span><span>{count} {count === 1 ? "image" : "images"}</span></div>
-            </div>
+            ) : isGenerating ? (
+              <div
+                aria-label="Preparing mock image previews"
+                className={`generator-empty-state ratio-${ratio.replace(":", "-")}`}
+                role="status"
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <Sparkles aria-hidden="true" className="size-8 animate-pulse text-[#FFE84A]" />
+                <p className="generator-empty-label">PREPARING PREVIEW</p>
+              </div>
+            ) : (
+              <div
+                className={`generator-empty-state ratio-${ratio.replace(":", "-")}`}
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <div className="generator-empty-art" aria-hidden="true">
+                  <span className="generator-empty-orbit orbit-outer" />
+                  <span className="generator-empty-orbit orbit-inner" />
+                  <span className="generator-empty-core"><ImageIcon /></span>
+                  <span className="generator-empty-spark spark-one">✦</span>
+                  <span className="generator-empty-spark spark-two">✧</span>
+                  <span className="generator-empty-spark spark-three">✦</span>
+                </div>
+                <p className="generator-empty-label">YOUR CANVAS IS CLEAR</p>
+                <h3>Every world starts with an idea.</h3>
+                <p className="generator-empty-copy">
+                  {generationProvider.mode === "mock"
+                    ? "Submit a prompt to receive a mock preview using curated sample artwork. No AI image is generated."
+                    : "Submit a prompt to generate an image with your selected settings."}
+                </p>
+                <div className="generator-empty-tags"><span>{style}</span><span>{ratio}</span><span>{count} {count === 1 ? "image" : "images"}</span></div>
+              </div>
+            )}
             <div aria-live="polite" className={`generator-notice ${notice ? "is-visible" : ""}`} role={notice ? "status" : undefined}>
               {notice && <><Sparkles aria-hidden="true" /><span>{notice}</span></>}
             </div>

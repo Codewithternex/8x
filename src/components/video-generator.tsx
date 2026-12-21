@@ -20,6 +20,7 @@ import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LazyVideo } from "@/components/lazy-video";
 import { useLocalCreations } from "@/lib/local-creations";
+import { generationProvider, type GenerationOutput } from "@/lib/generation";
 import { readLocalSettings } from "@/lib/local-settings";
 import { useStudioReducedMotion } from "@/lib/use-studio-reduced-motion";
 
@@ -184,6 +185,8 @@ export function VideoGenerator() {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<Preview>(null);
   const [sampleDuration, setSampleDuration] = useState("");
+  const [generatedVideo, setGeneratedVideo] = useState<GenerationOutput | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reduceMotion = useStudioReducedMotion();
   const { items: savedCreations, save } = useLocalCreations();
@@ -205,11 +208,33 @@ export function VideoGenerator() {
     if (!preview && dialog.open) dialog.close();
   }, [preview]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "Live AI video generation isn’t connected yet. Your prompt and motion settings are ready, but no video has been generated.",
-    );
+    setNotice("");
+    setIsGenerating(true);
+    setGeneratedVideo(null);
+    try {
+      const [output] = await generationProvider.generateVideo({
+        prompt,
+        negativePrompt,
+        motionPreset,
+        ratio,
+        duration,
+      });
+      if (!output) {
+        throw new Error("The mock provider did not return a video preview.");
+      }
+      setGeneratedVideo(output);
+      setNotice(
+        output.isMock
+          ? "Mock preview ready. This is an existing sample video, not AI-generated content."
+          : "Video generation completed.",
+      );
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Could not prepare a video preview.");
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   async function copyPrompt(value: string) {
@@ -247,7 +272,7 @@ export function VideoGenerator() {
           </div>
           <div aria-label="Video generation provider status" className="generator-provider-status">
             <span />
-            AI provider not connected
+            {generationProvider.mode === "mock" ? "Mock provider · sample assets" : "Live generation provider"}
           </div>
         </header>
 
@@ -302,7 +327,11 @@ export function VideoGenerator() {
                   </button>
                 ))}
               </div>
-              <p className="generator-style-description">{motionPreset} is a demo direction only; no motion model is connected.</p>
+              <p className="generator-style-description">
+                {generationProvider.mode === "mock"
+                  ? `${motionPreset} is a demo direction only; no motion model is connected.`
+                  : `${motionPreset} will guide the generated camera movement.`}
+              </p>
             </fieldset>
 
             <div className="generator-option-row video-option-row">
@@ -349,40 +378,74 @@ export function VideoGenerator() {
                     value={negativePrompt}
                   />
                 </label>
-                <p className="video-demo-settings"><Sparkles aria-hidden="true" /> Aspect ratio and duration are demonstration settings only. Provider support has not been configured.</p>
+                <p className="video-demo-settings"><Sparkles aria-hidden="true" /> {generationProvider.mode === "mock" ? "Aspect ratio and duration are demonstration settings only; provider support has not been configured." : "The selected aspect ratio and duration will be sent with the generation request."}</p>
               </div>
             </details>
 
             <div className="generator-submit-wrap">
-              <button className="generator-submit video-submit" disabled={!prompt.trim()} type="submit">
-                <Film aria-hidden="true" /> Generate Video <span>DEMO</span>
+              <button className="generator-submit video-submit" disabled={!prompt.trim() || isGenerating} type="submit">
+                <Film aria-hidden="true" /> {isGenerating ? "Preparing preview..." : "Generate Video"} {generationProvider.mode === "mock" && <span>DEMO</span>}
               </button>
-              <p><Clapperboard aria-hidden="true" /> No AI video output will be created in this demo.</p>
+              <p><Clapperboard aria-hidden="true" /> {generationProvider.mode === "mock" ? "Mock responses use existing sample videos; no AI video is created." : "Create a video from your prompt and selected motion settings."}</p>
             </div>
           </motion.form>
 
           <section aria-labelledby="video-preview-heading" className="generator-preview-panel video-preview-panel">
             <div className="generator-preview-heading">
               <div><p className="generator-eyebrow">MOTION CANVAS</p><h2 id="video-preview-heading">Your video</h2></div>
-              <span className="generator-preview-badge"><span /> EMPTY CANVAS</span>
+              <span className="generator-preview-badge"><span /> {generatedVideo ? "MOCK PREVIEW" : isGenerating ? "PREPARING" : "EMPTY CANVAS"}</span>
             </div>
-            <div
-              className={`generator-empty-state video-empty-state ratio-${ratio.replace(":", "-")}`}
-              style={{ aspectRatio: ratio.replace(":", " / ") }}
-            >
-              <div aria-hidden="true" className="video-empty-art">
-                <span className="video-empty-frame frame-back" />
-                <span className="video-empty-frame frame-front"><Play /></span>
-                <span className="video-empty-trail trail-one" />
-                <span className="video-empty-trail trail-two" />
-                <span className="video-empty-light light-one" />
-                <span className="video-empty-light light-two" />
+            {generatedVideo ? (
+              <div
+                aria-label="Mock generated video preview"
+                className={`generator-empty-state video-empty-state generator-mock-output ratio-${ratio.replace(":", "-")}`}
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <LazyVideo
+                  aria-label={`${generatedVideo.title} mock preview`}
+                  className="generator-mock-output-video"
+                  controls
+                  poster={generatedVideo.posterUrl}
+                  priority
+                  src={generatedVideo.url}
+                />
+                <span className="generator-mock-output-label">
+                  {generatedVideo.isMock ? "MOCK API RESPONSE · SAMPLE VIDEO" : "VIDEO GENERATION RESULT"}
+                </span>
               </div>
-              <p className="generator-empty-label">NO VIDEO GENERATED</p>
-              <h3>Give your idea a sense of motion.</h3>
-              <p className="generator-empty-copy">Add a prompt to prepare a motion brief. Live AI video generation is not connected, so this demo won’t create a video.</p>
-              <div className="generator-empty-tags"><span>{motionPreset}</span><span>{ratio}</span><span>{duration} sec · demo</span></div>
-            </div>
+            ) : isGenerating ? (
+              <div
+                aria-label="Preparing mock video preview"
+                className={`generator-empty-state video-empty-state ratio-${ratio.replace(":", "-")}`}
+                role="status"
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <Sparkles aria-hidden="true" className="size-8 animate-pulse text-[#FFE84A]" />
+                <p className="generator-empty-label">PREPARING PREVIEW</p>
+              </div>
+            ) : (
+              <div
+                className={`generator-empty-state video-empty-state ratio-${ratio.replace(":", "-")}`}
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              >
+                <div aria-hidden="true" className="video-empty-art">
+                  <span className="video-empty-frame frame-back" />
+                  <span className="video-empty-frame frame-front"><Play /></span>
+                  <span className="video-empty-trail trail-one" />
+                  <span className="video-empty-trail trail-two" />
+                  <span className="video-empty-light light-one" />
+                  <span className="video-empty-light light-two" />
+                </div>
+                <p className="generator-empty-label">NO VIDEO PREVIEW YET</p>
+                <h3>Give your idea a sense of motion.</h3>
+                <p className="generator-empty-copy">
+                  {generationProvider.mode === "mock"
+                    ? "Submit a prompt to receive a mock preview using a curated sample video. No AI video is generated."
+                    : "Submit a prompt to generate a video with your selected motion settings."}
+                </p>
+                <div className="generator-empty-tags"><span>{motionPreset}</span><span>{ratio}</span><span>{duration} sec · demo</span></div>
+              </div>
+            )}
             <div aria-live="polite" className={`generator-notice ${notice ? "is-visible" : ""}`} role={notice ? "status" : undefined}>
               {notice && <><Sparkles aria-hidden="true" /><span>{notice}</span></>}
             </div>

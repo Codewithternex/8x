@@ -4245,6 +4245,86 @@ body:has(.image-generator-page) {
   width: min(100%, 34rem);
 }
 
+.generator-mock-output {
+  align-items: stretch;
+  justify-content: stretch;
+  max-height: none;
+  padding: 0.65rem;
+  background: #070711;
+  text-align: left;
+}
+
+.generator-mock-output::before,
+.generator-mock-output::after {
+  display: none;
+}
+
+.generator-mock-output-grid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.generator-mock-output-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.generator-mock-output-item {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.65rem;
+  background: #101426;
+}
+
+.generator-mock-output-item img,
+.generator-mock-output-video {
+  object-fit: cover;
+}
+
+.generator-mock-output-item figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: linear-gradient(transparent, rgb(7 7 17 / 88%));
+  padding: 1.2rem 0.7rem 0.55rem;
+  color: #f8f7ff;
+  font-size: 0.62rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.generator-mock-output-label {
+  position: absolute;
+  z-index: 2;
+  top: 0.9rem;
+  left: 0.9rem;
+  border: 1px solid rgb(255 217 26 / 35%);
+  border-radius: 99px;
+  background: rgb(7 7 17 / 82%);
+  padding: 0.3rem 0.48rem;
+  color: #ffe84a;
+  font-size: 0.45rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.generator-mock-output-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #070711;
+}
+
 .generator-empty-state::before,
 .generator-empty-state::after {
   position: absolute;
