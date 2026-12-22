@@ -41,6 +41,8 @@ The image and video studios call the `GenerationProvider` contract in `src/lib/g
 
 ### Install and run
 
+Run the following commands from this `frontend` directory.
+
 ```bash
 npm ci
 npm run dev
